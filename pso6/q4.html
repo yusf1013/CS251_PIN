@@ -283,18 +283,20 @@ body.show-motion-hint #motion-hint {
     return _ctx.measureText(str).width;
   }
 
-  /* Tiny TeX-flavoured markup: text outside $...$ is roman; inside $...$ letters are math italic, other
-   * characters roman, binary operators / relations get TeX spacing, and _x / _{..} / ^x / ^{..} make
-   * sub/superscripts. Returns glyph runs [{ch, font, scale, dy, sb (space before, em)}]. */
+  /* Tiny TeX-flavoured markup: text outside $...$ is roman; inside $...$ letters (Latin and lowercase Greek)
+   * are math italic, other characters roman, binary operators / relations / punctuation get TeX spacing, and
+   * _x / _{..} / ^x / ^{..} make sub/superscripts; ℤ is the AMS blackboard-bold Z. Returns glyph runs
+   * [{ch, font, scale, dy, sb (space before, em)}]. */
   const BIN = new Set(['+', '−', '×', '·', '⋅', '±']);
   const REL = new Set(['=', '<', '>', '≤', '≥', '≠', '→', '⇒', '←', '≈', '⟹', '∈']);
+  const MATH_LETTER = /[A-Za-zα-ω]/;
   function parseRich(str, baseFont) {
     const out = [];
     let math = false;
     for (let i = 0; i < str.length; i++) {
       const ch = str[i];
       if (ch === '$') { math = !math; continue; }
-      if (!math) { out.push({ ch, font: baseFont, scale: 1, dy: 0, sb: 0, src: i }); continue; }
+      if (!math) { out.push(ch === 'ℤ' ? { ch: 'Z', font: 'ams', scale: 1, dy: 0, sb: 0, src: i, text: true } : { ch, font: baseFont, scale: 1, dy: 0, sb: 0, src: i, text: true }); continue; }
       if (ch === ' ') continue;
       if (ch === '\\') {
         // \log, \min ... : upright operator name with a thin space after
@@ -319,12 +321,14 @@ body.show-motion-hint #motion-hint {
         i = j - 1;
         continue;
       }
-      let font = /[A-Za-z]/.test(ch) ? 'math' : 'main';
-      if (ch === '✓') font = 'ams';
-      const g = { ch, font, scale: 1, dy: 0, sb: 0, src: i };
+      let font = MATH_LETTER.test(ch) ? 'math' : 'main';
+      if (ch === '✓' || ch === 'ℤ') font = 'ams';
+      const g = { ch: ch === 'ℤ' ? 'Z' : ch, font, scale: 1, dy: 0, sb: 0, src: i };
       const prev = out.length ? out[out.length - 1] : null;
-      const unary = !prev || BIN.has(prev.ch) || REL.has(prev.ch) || prev.ch === '(' || prev.ch === '⌈';
+      // a sign that opens a formula (or follows text, an operator or an opening bracket) is unary, as in TeX
+      const unary = !prev || prev.text || BIN.has(prev.ch) || REL.has(prev.ch) || prev.ch === '(' || prev.ch === '⌈';
       if (BIN.has(ch) && !unary) { g.sb = 0.222; g.sa = 0.222; }
+      if (ch === ',' || ch === ';') g.sa = 0.167; // punctuation: a thin space after
       if (REL.has(ch)) { g.sb = prev ? 0.278 : 0; g.sa = 0.278; } // no space before a relation that opens the line
       if (prev && prev.sa) g.sb += prev.sa;
       out.push(g);
@@ -377,6 +381,21 @@ body.show-motion-hint #motion-hint {
     }
     static fn(f, opts) {
       return new Anim(f, opts);
+    }
+    /* groups one after another, each lasting its own seconds: parts = [{anims, dur}]; anims inside a part keep
+     * their own delay / dur. The chain lasts the sum of the parts (opts.dur); emitted into a different slot it
+     * stretches or squeezes every part, delay and duration alike (nested chains included). */
+    static chain(parts) {
+      parts = parts.filter((p) => p && p.anims && p.anims.filter(Boolean).length);
+      const total = parts.reduce((a, p) => a + p.dur, 0);
+      return new Anim((S, t0, dur, ease) => {
+        const k = total > 0 && dur > 0 ? dur / total : 1;
+        let t = t0;
+        parts.forEach((p) => {
+          p.anims.filter(Boolean).forEach((a) => a.emit(S, t + (a.opts.delay || 0) * k, (a.opts.dur != null ? a.opts.dur : p.dur) * k, a.opts.ease || ease));
+          t += p.dur * k;
+        });
+      }, { dur: total });
     }
   }
 
@@ -697,8 +716,10 @@ body.show-motion-hint #motion-hint {
       const r = this.r;
       const n = 24;
       const end = r.draw;
-      // shorten by the tip so the line ends inside the tip
-      const len = Math.hypot(r.b[0] - r.a[0], r.b[1] - r.a[1]) || 1;
+      // shorten by the tip so the line ends inside the tip (measured along the arc: a loop has a tiny chord)
+      const chord = Math.hypot(r.b[0] - r.a[0], r.b[1] - r.a[1]) || 1;
+      const half = Math.abs(r.bend) / 2;
+      const len = half > 1e-3 ? (chord * half) / Math.abs(Math.sin(half)) : chord;
       const cut = Math.min(0.9, (r.tip * 0.7) / len);
       const stop = Math.max(0, end - cut * end);
       let d = '';
@@ -1320,6 +1341,7 @@ body.show-motion-hint #motion-hint {
  *   kit.questionSlide  title slide: course line, title, subtitle and the question with coloured keywords
  *   kit.summarySlide   key-phrase summary (CLAUDE.md convention), revealed one group per key press
  *   kit.ledger         a running list in the top-left ("delete 80 -> no restructuring")
+ *   kit.keyRow         a row of keys "16, 17, 28, ..." whose keys can trade places
  *   kit.heightRuler, kit.groundLine, kit.miniNode, kit.iconTree   B-tree scene furniture
  * Text segments are [text, colour] pairs; $...$ inside a segment is math (engine.js parseRich).
  */
@@ -1379,6 +1401,28 @@ body.show-motion-hint #motion-hint {
       S.pause((o.notes && o.notes[i]) || '');
     });
     return { title, steps };
+  };
+
+  /* a row of keys "16, 17, 28, ..." on a fixed pitch, so keys can trade places (at(j) is slot j's position);
+   * each comma hugs the key before it. o: {cx, y, size, pitch, color, opacity, layer}.
+   * Returns {keys: {k: mob}, list, commas, all, at, x0, pitch, reflow(order) -> anims moving the commas}. */
+  kit.keyRow = (S, keys, o = {}) => {
+    const size = o.size || 44, pitch = o.pitch || 100, n = keys.length;
+    const op = o.opacity != null ? o.opacity : 0, layer = o.layer || 'ui';
+    const x0 = (o.cx != null ? o.cx : 960) - ((n - 1) * pitch) / 2;
+    const at = (j) => [x0 + j * pitch, o.y];
+    const cw = PSO.util.measure(',', 'main', size);
+    const commaAt = (j, k) => [x0 + j * pitch + PSO.util.measure(String(k), 'main', size) / 2 + cw / 2 + size * 0.02, o.y];
+    const out = { keys: {}, list: [], commas: [], at, x0, pitch };
+    keys.forEach((k, j) => {
+      const t = S.text(String(k), { pos: at(j), size, color: o.color || C.text, opacity: op, layer });
+      out.keys[k] = t;
+      out.list.push(t);
+      if (j < n - 1) out.commas.push(S.text(',', { pos: commaAt(j, k), size, color: C.grey, opacity: op, layer }));
+    });
+    out.all = [...out.list, ...out.commas];
+    out.reflow = (order, ro) => out.commas.map((c, j) => c.to({ pos: commaAt(j, order[j]) }, ro));
+    return out;
   };
 
   /* running list in the top-left; line(i, str) makes row i, outcome(i, str, colour, after?) appends to it */
