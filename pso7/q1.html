@@ -2246,22 +2246,38 @@ body.show-motion-hint #motion-hint {
     S.play(capA.fadeIn({ shift: [0, 8] }), ...AT_HOME.flatMap((k, j) => fly(r1.keys[k], gA.at(j), r1.at(j), { delay: 0.3 + 0.15 * j })), ...r1.commas.slice(0, nA - 1).map((c, j) => c.fadeIn({ delay: 1.0 + 0.15 * j, dur: 0.4 })), { dur: 1.2 });
     S.pause('the keys that never collided can all go in first');
 
-    // collision: the same sequence, each one after the keys it hit
-    const seq = AWAY.slice(1).map((k, j) => S.arrow({ a: [gB.at(j)[0] + 40, GY], b: [gB.at(j + 1)[0] - 40, GY], stroke: PROBE, sw: 3, tip: 14, opacity: 0, layer: 'edges' }));
-    const capB = S.text('same sequence', { pos: [GR, GY + 64], size: 34, color: D, opacity: 0 });
-    S.play(...seq.map((a) => a.create()), capB.fadeIn({ delay: 0.3, shift: [0, 8] }), { dur: 0.8 });
-    S.pause(`the keys that collided keep their sequence: ${AWAY.join(', then ')}`);
-
-    // ... and each comes after the keys it hit: the keys at home it depends on join the picture (copies), with arrows.
-    // With the sequence arrows this is every ordering rule T imposes (HT.precedence), checked below.
+    // collision: where the ordering rules come from. Per collided key, two presses: a reminder on T (its probe path
+    // from home, the full slots it ran into ringed red), then the rules that follow in the picture (an arrow from each
+    // key it hit). Together that is every ordering rule T imposes (HT.precedence), checked here.
     const PREC = HT.precedence(T0);
     const inSeq = (a, b) => AWAY.includes(a) && AWAY.indexOf(b) === AWAY.indexOf(a) + 1;
-    const cross = PREC.filter(([a, b]) => AT_HOME.includes(a) && AWAY.includes(b));
-    if (!PREC.every(([a, b]) => inSeq(a, b) || cross.some(([c, d]) => c === a && d === b))) throw new Error('(b) misses an ordering rule');
-    const deps = [], depArrows = [];
+    if (!PREC.every(([a, b]) => inSeq(a, b) || (AT_HOME.includes(a) && AWAY.includes(b)))) throw new Error('(b) misses an ordering rule');
+    const capB = S.text('same sequence', { pos: [GR, GY + 64], size: 34, color: D, opacity: 0 });
+    let remind = [];
     AWAY.forEach((b, j) => {
-      const pre = cross.filter(([, d]) => d === b).map(([a]) => a);
+      const h = HT.hash(b, M), s = V.slotOf(b);
+      const hit = PREC.filter(([, d]) => d === b).map(([a]) => a); // in probe order
+      // the reminder on T
+      const dot = S.circle({ pos: [V.x(h), V.idxY - 26], rad: 7, fill: PROBE, stroke: 'none', sw: 0, opacity: 0, layer: 'fx' });
+      const arcs = [];
+      for (let t = HT.mod(h + 1, M), o = 1; ; t = HT.mod(t + 1, M), o++) {
+        arcs.push(V.pathBetween(h, t, { color: PROBE, rise: 14 + 10 * o }).arrow);
+        if (t === s) break;
+      }
+      const rings = hit.map((a) => S.rect({ pos: V.cellPos(V.slotOf(a)), w: CELL_W - 10, h: CELL_H - 10, rx: 4, stroke: HIT, sw: 4, fill: 'none', opacity: 0, layer: 'fx' }));
+      S.play(...fadeAll(remind), { dur: 0.3 });
+      S.play(dot.fadeIn({ from: 0.3 }), ...arcs.map((x, i) => x.create({ delay: 0.15 * i, dur: 0.5 })), ...rings.map((x) => x.fadeIn({ delay: 0.4 })), ...hit.map((a) => V.keys[a].indicate({ scale: 1.15, color: HIT, delay: 0.4 })), { dur: 0.9 });
+      remind = [dot, ...arcs, ...rings];
+      S.pause(`reminder: ${b} hashed to ${h} and probed on to ${s}: ${listing(hit)} ${hit.length > 1 ? 'were' : 'was'} in its way`);
+
+      // the rules in the picture: a collided key it hit (the one before it in the sequence), keys at home (copies)
       const [bx] = gB.at(j);
+      const pre = hit.filter((a) => AT_HOME.includes(a));
+      const anims = [];
+      hit.filter((a) => AWAY.includes(a)).forEach((a) => {
+        if (!inSeq(a, b)) throw new Error(`${a} -> ${b} is not a sequence arrow`);
+        anims.push(S.arrow({ a: [gB.at(j - 1)[0] + 40, GY], b: [bx - 40, GY], stroke: PROBE, sw: 3, tip: 14, opacity: 0, layer: 'edges' }).create({ dur: 0.6 }));
+      });
       pre.forEach((a, i) => {
         // into the first collided key from the left (stacked); into a later one from above
         const pos = j === 0 ? [bx - 175, GY + (i - (pre.length - 1) / 2) * 62] : [bx + (i - (pre.length - 1) / 2) * 70, GY - 82];
@@ -2269,16 +2285,16 @@ body.show-motion-hint #motion-hint {
         const u = [bx - pos[0], GY - pos[1]], L = Math.hypot(u[0], u[1]);
         const e = j === 0 ? [32, 40] : [24, 26];
         const arr = S.arrow({ a: [pos[0] + (u[0] / L) * e[0], pos[1] + (u[1] / L) * e[0]], b: [bx - (u[0] / L) * e[1], GY - (u[1] / L) * e[1]], stroke: FREE, sw: 3, tip: 14, opacity: 0, layer: 'edges' });
-        deps.push({ t, a, from: gA.at(AT_HOME.indexOf(a)) });
-        depArrows.push(arr);
+        anims.push(...fly(t, gA.at(AT_HOME.indexOf(a)), pos, { delay: 0.15 * i }), arr.create({ delay: 0.9, dur: 0.5 }));
       });
+      if (j === AWAY.length - 1) anims.push(capB.fadeIn({ delay: 1.0, shift: [0, 8] }));
+      S.play(...anims, { dur: 1.0 });
+      S.pause(`so ${listing(hit)} ${hit.length > 1 ? 'come' : 'comes'} before ${b}${j === AWAY.length - 1 ? `: the collided keys keep their sequence ${AWAY.join(', ')}` : ''}`);
     });
-    S.play(...deps.flatMap((d, i) => fly(d.t, d.from, d.t.state.pos, { delay: 0.15 * i })), ...depArrows.map((a) => a.create({ delay: 0.9, dur: 0.5 })), { dur: 1.0 });
-    S.pause(`and each one after the keys it hit: ${cross.map(([a, b]) => `${a} before ${b}`).join(', ')}`);
     const T1 = HT.build(M, ROW1, EX.scheme).table;
     if (!HT.same(T1, T0)) throw new Error('row 1 does not rebuild T');
     const ck1 = S.check({ pos: [r1.at(5)[0] + 92, RY[0]], opacity: 0 });
-    S.play(...AWAY.flatMap((k, j) => fly(r1.keys[k], gB.at(j), r1.at(nA + j), { delay: 0.15 * j })), ...r1.commas.slice(nA - 1).map((c, j) => c.fadeIn({ delay: 0.7 + 0.15 * j, dur: 0.4 })), ck1.create({ delay: 1.2, dur: 0.5 }), { dur: 1.0 });
+    S.play(...fadeAll(remind), ...AWAY.flatMap((k, j) => fly(r1.keys[k], gB.at(j), r1.at(nA + j), { delay: 0.15 * j })), ...r1.commas.slice(nA - 1).map((c, j) => c.fadeIn({ delay: 0.7 + 0.15 * j, dur: 0.4 })), ck1.create({ delay: 1.2, dur: 0.5 }), { dur: 1.0 });
     S.pause(`${ROW1.join(', ')}: the same table`);
 
     // shuffled among themselves

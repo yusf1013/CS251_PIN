@@ -2193,9 +2193,12 @@ body.show-motion-hint #motion-hint {
     };
     let trail = [], lastHops = null;
     r.probes.slice(1).forEach((p) => {
-      const w = work([`$(${home} + ${p.offset})$ mod $9$`, `$= ${home + p.offset}$ mod $9$`, `$= ${p.slot}$`], [[`$+${p.offset} → $`, C.greyB], [`$${p.slot}$`, p.free ? FREE : HIT]]);
+      // the steps, not the slot: i^2 steps from home, mod 9 (a full lap of 9 slots changes nothing)
+      const net = HT.mod(p.offset, M), steps = (n) => `${n} step${n === 1 ? '' : 's'}`;
+      if (HT.mod(home + net, M) !== p.slot) throw new Error('the steps do not reach the probed slot');
+      const w = work([`$${p.i}^2 = ${p.offset}$ ${p.offset === 1 ? 'step' : 'steps'}`, `$= ${p.offset}$ mod $9$`, net === 0 ? '$= 0$ steps: back home' : `$= ${net}$ ${net === 1 ? 'step' : 'steps'} from home`], [[`$+${p.offset}$: `, C.greyB], [steps(net), p.free ? FREE : HIT]]);
       w.done([quad[p.i - 1].to({ scale: 1.25, color: C.yellow }, { delay: 0.1 })]);
-      S.pause(`step +${p.offset} from home: (${home} + ${p.offset}) mod 9 = ${p.slot}`);
+      S.pause(`${p.i}² = ${p.offset} steps; ${p.offset} mod 9 = ${net}: ${net === 0 ? 'back home' : `${steps(net)} from home`}`);
       // the walk: +offset single steps from home, a dot running along them, then the verdict at the end
       const hs = hopsFrom(home, p.offset).map((ab, j) => hop(ab, j + 1, j === 0, j === p.offset - 1));
       if (hopsFrom(home, p.offset).slice(-1)[0][1] !== p.slot) throw new Error('the walk does not end at the probed slot');
