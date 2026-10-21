@@ -285,8 +285,8 @@ body.show-motion-hint #motion-hint {
 
   /* Tiny TeX-flavoured markup: text outside $...$ is roman; inside $...$ letters (Latin and lowercase Greek)
    * are math italic, other characters roman, binary operators / relations / punctuation get TeX spacing, and
-   * _x / _{..} / ^x / ^{..} make sub/superscripts; ℤ is the AMS blackboard-bold Z. Returns glyph runs
-   * [{ch, font, scale, dy, sb (space before, em)}]. */
+   * _x / _{..} / ^x / ^{..} make sub/superscripts; ℤ is the AMS blackboard-bold Z; \$ is a literal dollar sign.
+   * Returns glyph runs [{ch, font, scale, dy, sb (space before, em)}]. */
   const BIN = new Set(['+', '−', '×', '·', '⋅', '±']);
   const REL = new Set(['=', '<', '>', '≤', '≥', '≠', '→', '⇒', '←', '≈', '⟹', '∈']);
   const MATH_LETTER = /[A-Za-zα-ω]/;
@@ -295,6 +295,7 @@ body.show-motion-hint #motion-hint {
     let math = false;
     for (let i = 0; i < str.length; i++) {
       const ch = str[i];
+      if (ch === '\\' && str[i + 1] === '$') { out.push({ ch: '$', font: math ? 'main' : baseFont, scale: 1, dy: 0, sb: 0, src: i + 1, text: !math }); i++; continue; }
       if (ch === '$') { math = !math; continue; }
       if (!math) { out.push(ch === 'ℤ' ? { ch: 'Z', font: 'ams', scale: 1, dy: 0, sb: 0, src: i, text: true } : { ch, font: baseFont, scale: 1, dy: 0, sb: 0, src: i, text: true }); continue; }
       if (ch === ' ') continue;
