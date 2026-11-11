@@ -334,6 +334,8 @@ body.show-motion-hint #motion-hint {
       if (ch === ',' || ch === ';') g.sa = 0.167; // punctuation: a thin space after
       if (REL.has(ch)) { g.sb = prev ? 0.278 : 0; g.sa = 0.278; } // no space before a relation that opens the line
       if (prev && prev.sa) g.sb += prev.sa;
+      // italic correction: a slanted capital leans into a closing bar, as in |V|
+      if (ch === '|' && prev && prev.font === 'math' && 'VWYTFPU'.includes(prev.ch)) g.sb += 0.1;
       out.push(g);
     }
     return out;
