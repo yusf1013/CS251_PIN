@@ -116,6 +116,16 @@ h1 .dot {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 28px;
 }
+.question + .question {
+  margin-top: 36px;
+}
+.question > h2,
+.question > h3 {
+  margin: 0 0 18px;
+  color: var(--text);
+  font-size: clamp(23px, 2.6vw, 29px);
+  font-weight: normal;
+}
 .card {
   display: block;
   height: 100%;
@@ -231,12 +241,40 @@ footer {
         <h1>CS 251</h1>
         <p class="sub">animated PSO solutions</p>
       </header>
+      <section class="pso" id="pso13">
+        <h2><a href="pso13/index.html">PSO 13</a></h2>
+        <section class="question" aria-label="Question 1">
+          <h3>Question 1</h3>
+        <ul class="decks">
+          <li>
+            <a class="card" href="pso13/q1.html">
+              <img src="pso13/img/q1.webp" alt="" width="1280" height="720" decoding="async" />
+              <span class="meta">
+                <span class="q">Part 1</span>
+                <span class="t">Weighted Graphs</span>
+                <span class="s">The largest possible minimum road weight</span>
+              </span>
+            </a>
+          </li>
+          <li>
+            <a class="card" href="pso13/q1-part2.html">
+              <img src="pso13/img/q1-part2.webp" alt="" width="1280" height="720" decoding="async" />
+              <span class="meta">
+                <span class="q">Part 2</span>
+                <span class="t">Uphill Climb</span>
+                <span class="s">DFS with a stamina limit</span>
+              </span>
+            </a>
+          </li>
+        </ul>
+        </section>
+      </section>
       <section class="pso" id="pso11">
         <h2><a href="pso11/index.html">PSO 11</a></h2>
         <ul class="decks">
           <li>
             <a class="card" href="pso11/q1.html">
-              <img src="pso11/img/q1.webp" alt="" width="1280" height="720" decoding="async" />
+              <img src="pso11/img/q1.webp" alt="" width="1280" height="720" loading="lazy" decoding="async" />
               <span class="meta">
                 <span class="q">Question 1</span>
                 <span class="t">Graph Properties</span>
@@ -246,7 +284,7 @@ footer {
           </li>
           <li>
             <a class="card" href="pso11/q2.html">
-              <img src="pso11/img/q2.webp" alt="" width="1280" height="720" decoding="async" />
+              <img src="pso11/img/q2.webp" alt="" width="1280" height="720" loading="lazy" decoding="async" />
               <span class="meta">
                 <span class="q">Question 2</span>
                 <span class="t">Follow the Arrows</span>
@@ -256,7 +294,7 @@ footer {
           </li>
           <li>
             <a class="card" href="pso11/q3.html">
-              <img src="pso11/img/q3.webp" alt="" width="1280" height="720" decoding="async" />
+              <img src="pso11/img/q3.webp" alt="" width="1280" height="720" loading="lazy" decoding="async" />
               <span class="meta">
                 <span class="q">Question 3</span>
                 <span class="t">Rows and Columns</span>

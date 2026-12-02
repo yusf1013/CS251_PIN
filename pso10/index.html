@@ -116,6 +116,16 @@ h1 .dot {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 28px;
 }
+.question + .question {
+  margin-top: 36px;
+}
+.question > h2,
+.question > h3 {
+  margin: 0 0 18px;
+  color: var(--text);
+  font-size: clamp(23px, 2.6vw, 29px);
+  font-weight: normal;
+}
 .card {
   display: block;
   height: 100%;
