@@ -1773,7 +1773,7 @@ body.show-motion-hint #motion-hint {
 
 </script>
     <script>
-/* Weighted, undirected graphs: descending-edge union-find and DFS path recovery.
+/* Weighted graphs (undirected by default): descending-edge union-find and DFS path recovery.
  * Pure data; additive to GR so existing unweighted decks keep their representation.
  */
 (function (root, factory) {
@@ -1781,8 +1781,8 @@ body.show-motion-hint #motion-hint {
   else root.PSO.WG = factory(root.PSO.GR);
 })(typeof window !== 'undefined' ? window : globalThis, function (GR) {
   'use strict';
-  function make(V, E) {
-    const G = GR.make(V, E);
+  function make(V, E, options = {}) {
+    const G = GR.make(V, E, options);
     if (!GR.isSimple(G)) throw new Error('weighted graph must be simple');
     G.weights = {};
     E.forEach(([u, v, w]) => {
@@ -1851,18 +1851,38 @@ body.show-motion-hint #motion-hint {
 /* Dijkstra traces for simple weighted graphs. Snapshots keep every displayed
  * tentative distance, predecessor and queue entry tied to algorithm state.
  * Queue membership contains discovered, unsettled vertices only.
+ * Options: allowSourceNegative opts into directed graphs whose only negative
+ * edges leave the source (reachable negative cycles are rejected); tieOrder
+ * supplies a vertex priority for equal distances; scanSettled logs no-op
+ * comparisons to already finalized vertices. Defaults preserve ordinary runs.
  */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory(require('./model.js'));
   else root.PSO.Dijkstra = factory(root.PSO.GR);
 })(typeof window !== 'undefined' ? window : globalThis, function (GR) {
   'use strict';
-  function trace(G, source, order = {}) {
+  function trace(G, source, order = {}, options = {}) {
     if (!G.V.includes(source)) throw new Error('unknown source');
     const weight = (u,v) => G.weights[GR.key(G,u,v)];
-    if (G.E.some(([u,v]) => !Number.isFinite(weight(u,v)) || weight(u,v)<0))
+    if (G.E.some(([u,v]) => !Number.isFinite(weight(u,v)) ||
+      (weight(u,v)<0 && !(options.allowSourceNegative && G.directed && u===source))))
       throw new Error('Dijkstra requires finite non-negative weights');
-    const adj = GR.adjList(G), rank = new Map(G.V.map((v,i)=>[v,i]));
+    const tieOrder=options.tieOrder || G.V;
+    if(tieOrder.length!==G.V.length || new Set(tieOrder).size!==G.V.length || tieOrder.some(v=>!G.V.includes(v)))
+      throw new Error('invalid tie order');
+    // Reject reachable negative cycles before using the source-edge exception.
+    if(options.allowSourceNegative) {
+      const check=Object.fromEntries(G.V.map(v=>[v,v===source?0:Infinity]));
+      for(let i=0;i<G.V.length;i++) {
+        let changed=false;
+        for(const [u,v] of G.E) if(check[u]+weight(u,v)<check[v]) {
+          check[v]=check[u]+weight(u,v);changed=true;
+          if(i===G.V.length-1) throw new Error('reachable negative cycle');
+        }
+        if(!changed) break;
+      }
+    }
+    const adj = GR.adjList(G), rank = new Map(tieOrder.map((v,i)=>[v,i]));
     G.V.forEach(v => {
       if (!order[v]) return;
       if (order[v].length !== adj[v].length || new Set(order[v]).size !== adj[v].length || order[v].some(u=>!adj[v].includes(u)))
@@ -1885,9 +1905,10 @@ body.show-motion-hint #motion-hint {
       if (edge) edges.push(edge);
       steps.push({type:'settle',vertex:u,edge,state:snapshot()});
       for (const v of adj[u]) {
-        if (done.has(v)) continue;
+        if (done.has(v) && !options.scanSettled) continue;
         const before=snapshot(), w=weight(u,v), candidate=distance[u]+w, previous=distance[v], oldParent=parent[v];
         const improved=candidate<previous;
+        if(improved && done.has(v)) throw new Error('cannot improve a finalized distance');
         if (improved) { distance[v]=candidate; parent[v]=u; }
         steps.push({type:'relax',from:u,to:v,weight:w,candidate,previous,oldParent,improved,before,after:snapshot()});
       }

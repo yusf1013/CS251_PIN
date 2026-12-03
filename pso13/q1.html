@@ -1773,7 +1773,7 @@ body.show-motion-hint #motion-hint {
 
 </script>
     <script>
-/* Weighted, undirected graphs: descending-edge union-find and DFS path recovery.
+/* Weighted graphs (undirected by default): descending-edge union-find and DFS path recovery.
  * Pure data; additive to GR so existing unweighted decks keep their representation.
  */
 (function (root, factory) {
@@ -1781,8 +1781,8 @@ body.show-motion-hint #motion-hint {
   else root.PSO.WG = factory(root.PSO.GR);
 })(typeof window !== 'undefined' ? window : globalThis, function (GR) {
   'use strict';
-  function make(V, E) {
-    const G = GR.make(V, E);
+  function make(V, E, options = {}) {
+    const G = GR.make(V, E, options);
     if (!GR.isSimple(G)) throw new Error('weighted graph must be simple');
     G.weights = {};
     E.forEach(([u, v, w]) => {
